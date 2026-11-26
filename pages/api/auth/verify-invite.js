@@ -1,130 +1,125 @@
-if (typeof self === 'undefined') {
-  global.self = globalThis
-}
+import { getAuth } from '@clerk/nextjs/server'
+import { hashInviteCode, normalizeInviteCode } from '@/lib/invitation'
+import {
+  getReservation,
+  getUserAccess,
+  redeemReservation,
+  reserveInvite,
+  validateConfig
+} from '@/lib/invitations/store'
+import {
+  handleError,
+  limitRequest,
+  newToken,
+  requirePost,
+  secureResponse,
+  setReservationCookie,
+  tokenFromRequest,
+  tokenHash
+} from '@/lib/invitations/http'
 
-import BLOG from '@/blog.config'
-import { verifyInviteCode } from '@/lib/invitation'
+export const config = { api: { bodyParser: { sizeLimit: '1kb' } } }
 
-/**
- * 注册邀请码验证 API
- * 支持算法签名批量邀请码与静态邀请码
- * @param req
- * @param res
- */
+/** Verifying reserves a code; authenticated completion permanently redeems it. */
 export default async function handler(req, res) {
-  const isEnabled =
-    process.env.NEXT_PUBLIC_ENABLE_INVITATION_CODE !== 'false' &&
-    BLOG.ENABLE_INVITATION_CODE !== false
+  secureResponse(res)
+  if (!['GET', 'POST'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST')
+    return res.status(405).json({ success: false, message: '请求方法不支持' })
+  }
+  if (req.method === 'POST' && !requirePost(req, res)) return
+  let pendingToken = null
+  try {
+    validateConfig()
+    if (
+      !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||
+      !process.env.CLERK_SECRET_KEY
+    ) {
+      throw new Error('CLERK_UNCONFIGURED')
+    }
+    const { userId } = getAuth(req)
+    if (!(await limitRequest(req, res, userId))) return
+    const access = userId ? await getUserAccess(userId) : null
+    if (access) {
+      if (req.method === 'POST') setReservationCookie(res, '', true)
+      return res
+        .status(200)
+        .json({ success: true, verified: true, active: true })
+    }
 
-  const storeUrl =
-    process.env.NEXT_PUBLIC_INVITATION_STORE_URL ||
-    BLOG.INVITATION_STORE_URL ||
-    'https://ldcstore.com'
+    const existingToken = tokenFromRequest(req)
+    if (req.method === 'GET') {
+      const reservation = existingToken
+        ? await getReservation(tokenHash(existingToken))
+        : null
+      return res.status(200).json({
+        verified: Boolean(reservation),
+        active: false,
+        ...(reservation ? { expiresAt: reservation.expiresAt } : {})
+      })
+    }
 
-  const priceLdc =
-    process.env.NEXT_PUBLIC_INVITATION_PRICE_LDC ||
-    BLOG.INVITATION_PRICE_LDC ||
-    99
-
-  // 如果未启用邀请码功能，直接视为已验证
-  if (!isEnabled) {
+    const code = normalizeInviteCode(req.body?.code)
+    if (!code) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        message: '注册码格式错误，请核对输入'
+      })
+    }
+    // Old 4+4 codes have ~20 bits of unknown entropy: their signing key was
+    // public. Do not restore these weak codes as public bearer grants.
+    if (code.split('-').length !== 5) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        legacyCode: true,
+        message:
+          '旧版注册码已停止核销，请联系卖家凭原订单更换新码；已授权账户可直接登录'
+      })
+    }
+    const codeHash = hashInviteCode(code)
+    const currentReservation = existingToken
+      ? await getReservation(tokenHash(existingToken))
+      : null
+    if (currentReservation && currentReservation.codeHash !== codeHash) {
+      return res.status(409).json({
+        success: false,
+        verified: false,
+        message: '当前浏览器已验证另一枚注册码，请先完成该次注册'
+      })
+    }
+    const token = currentReservation ? existingToken : newToken()
+    const digest = tokenHash(token)
+    pendingToken = token
+    const reservation =
+      currentReservation || (await reserveInvite(codeHash, digest))
+    if (userId) {
+      await redeemReservation(digest, userId)
+      setReservationCookie(res, '', true)
+      return res
+        .status(200)
+        .json({ success: true, verified: true, active: true })
+    }
+    setReservationCookie(res, token)
     return res.status(200).json({
       success: true,
       verified: true,
-      message: '未启用邀请码验证'
+      active: false,
+      expiresAt: reservation.expiresAt,
+      message: '注册码验证通过，请继续注册'
     })
-  }
-
-  // GET 请求：检查当前是否已通过验证
-  if (req.method === 'GET') {
-    const verifiedCookie = req.cookies?.notion_invite_verified
-    if (verifiedCookie === 'true') {
-      return res.status(200).json({ verified: true })
+  } catch (error) {
+    // A known rejection must not overwrite a concurrent successful cookie.
+    // An unknown commit result still needs its nonce so the browser can retry.
+    if (
+      pendingToken &&
+      !['INVITATION_UNAVAILABLE', 'INVITATION_INVALID_CODE'].includes(
+        error?.code
+      )
+    ) {
+      setReservationCookie(res, pendingToken)
     }
-    return res.status(200).json({ verified: false })
+    return handleError(error, res)
   }
-
-  // POST 请求：提交邀请码进行验证
-  if (req.method === 'POST') {
-    const { code } = req.body || {}
-
-    if (!code || typeof code !== 'string' || !code.trim()) {
-      return res.status(400).json({
-        success: false,
-        verified: false,
-        needPurchase: true,
-        storeUrl,
-        priceLdc,
-        message: '请填写邀请码后再注册。若未获得邀请码，请前往 LDstore 购买。'
-      })
-    }
-
-    // 调用验证核心（同时兼容算法签名码和静态口令）
-    const result = verifyInviteCode(code)
-
-    if (result.valid) {
-      // 若配置了 REDIS_URL，动态按需加载校验（避免未配置时加载 ioredis 引发 serverless 环境 self is not defined）
-      if (BLOG.REDIS_URL && result.type === 'algorithm' && result.code) {
-        try {
-          const { redisClient } = await import('@/lib/cache/redis_cache')
-          if (typeof redisClient?.get === 'function') {
-            const usedKey = `notion_used_invite:${result.code}`
-            const isUsed = await redisClient.get(usedKey)
-            if (isUsed) {
-              return res.status(400).json({
-                success: false,
-                verified: false,
-                needPurchase: true,
-                storeUrl,
-                priceLdc,
-                message: '该邀请码已被使用，请在 LDstore 购买新的专属邀请码'
-              })
-            }
-            await redisClient.set(
-              usedKey,
-              JSON.stringify({ usedAt: Date.now() }),
-              'EX',
-              180 * 86400
-            )
-          }
-        } catch (e) {
-          console.warn('Redis 校验邀请码状态异常，已自动降级通过:', e)
-        }
-      }
-
-      const maxAge = BLOG.INVITATION_COOKIE_EXPIRE || 86400
-      const isProduction = process.env.NODE_ENV === 'production'
-      const cookieOptions = [
-        `notion_invite_verified=true`,
-        `Path=/`,
-        `Max-Age=${maxAge}`,
-        `SameSite=Lax`,
-        isProduction ? 'Secure' : ''
-      ]
-        .filter(Boolean)
-        .join('; ')
-
-      res.setHeader('Set-Cookie', cookieOptions)
-
-      return res.status(200).json({
-        success: true,
-        verified: true,
-        type: result.type,
-        message: result.message || '邀请码验证成功'
-      })
-    } else {
-      return res.status(400).json({
-        success: false,
-        verified: false,
-        needPurchase: true,
-        storeUrl,
-        priceLdc,
-        message: result.message || '邀请码错误或已失效，请核对或前往 LDstore 购买'
-      })
-    }
-  }
-
-  // 不支持的其他 HTTP 方法
-  res.setHeader('Allow', ['GET', 'POST'])
-  return res.status(405).json({ message: `Method ${req.method} Not Allowed` })
 }

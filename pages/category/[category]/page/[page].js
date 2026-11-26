@@ -1,3 +1,4 @@
+import { sanitizePublicProps } from '@/lib/invitations/public-props'
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
@@ -37,7 +38,7 @@ export async function getStaticProps({ params: { category, page } }) {
   props = { ...props, category, page }
 
   return {
-    props,
+    props: sanitizePublicProps(props),
     revalidate: process.env.EXPORT
       ? undefined
       : siteConfig(
@@ -50,9 +51,11 @@ export async function getStaticProps({ params: { category, page } }) {
 
 export async function getStaticPaths() {
   const from = 'category-paths'
-  const { categoryOptions, allPages, NOTION_CONFIG } = await fetchGlobalAllData({
-    from
-  })
+  const { categoryOptions, allPages, NOTION_CONFIG } = await fetchGlobalAllData(
+    {
+      from
+    }
+  )
   const paths = []
 
   categoryOptions?.forEach(category => {

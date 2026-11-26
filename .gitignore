@@ -55,3 +55,12 @@ package-lock.json
 invites-*.txt
 invites*.txt
 ldstore-cards-*.txt
+/private/invitations/
+.env.production
+.env.preview
+.env.*.local
+/test-results/
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+.env*

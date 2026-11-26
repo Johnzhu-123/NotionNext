@@ -1,0 +1,14 @@
+private/
+invites*.txt
+ldstore-cards-*.txt
+.env*
+!.env.example
+test-results/
+tests/
+coverage/
+.git/
+*.tsbuildinfo
+data.json
+pnpm-lock.yaml
+package-lock.json
+.notion-api-lock

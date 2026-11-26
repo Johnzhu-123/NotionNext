@@ -34,5 +34,11 @@ module.exports = {
     ext: process.env.NEXT_PUBLIC_NOTION_PROPERTY_EXT || 'ext' // 扩展字段，存放json-string，用于复杂业务
   },
   NOTION_ACTIVE_USER: process.env.NOTION_ACTIVE_USER || '',
-  NOTION_TOKEN_V2: process.env.NOTION_TOKEN_V2 || '' // Useful if you prefer not to make your database public
+  NOTION_TOKEN_V2: process.env.NOTION_TOKEN_V2 || '', // Unofficial reader's session credential
+  // Official connections use a bot-scoped, server-only bearer token. This is
+  // distinct from token_v2 and must never have a NEXT_PUBLIC_ prefix.
+  NOTION_SOURCE_BACKEND: process.env.NOTION_SOURCE_BACKEND || 'unofficial',
+  NOTION_API_TOKEN: process.env.NOTION_API_TOKEN || '',
+  NOTION_API_VERSION: process.env.NOTION_API_VERSION || '2026-03-11',
+  NOTION_DATA_SOURCE_ID: process.env.NOTION_DATA_SOURCE_ID || ''
 }

@@ -1,123 +1,150 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
-import { NextRequest, NextResponse } from 'next/server'
-import { checkStrIsNotionId, getLastPartOfUrl } from '@/lib/utils'
-import { idToUuid } from 'notion-utils'
-import BLOG from './blog.config'
+import type { NextFetchEvent, NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
+import {
+  classifyRoute,
+  safeRedirectPath
+} from './lib/invitations/access-policy'
+import {
+  getUserAccess,
+  isAdminUser,
+  validateConfig
+} from './lib/invitations/store'
 
-/**
- * Clerk 身份验证中间件
- */
 export const config = {
-  // 保护所有内容页面，同时跳过 Next 内部资源和常见静态资源
-  matcher: [
-    '/((?!_next|.*\\.css$|.*\\.js$|.*\\.map$|.*\\.png$|.*\\.jpg$|.*\\.jpeg$|.*\\.gif$|.*\\.svg$|.*\\.ico$|.*\\.webp$|.*\\.woff$|.*\\.woff2$|.*\\.ttf$|.*\\.eot$).*)',
-    '/',
-    '/(api|trpc)(.*)'
-  ]
+  // Include data requests and apparent assets: only real public files are exempt.
+  matcher: [{ source: '/:path*', locale: false }]
 }
 
-// 首页、文章列表、登录邀请回调和必要的公开静态文件
-const isPublicRoute = createRouteMatcher([
-  '/',
-  '/archive(.*)',
-  '/category(.*)',
-  '/tag(.*)',
-  '/page(.*)',
-  '/search(.*)',
-  '/sign-in(.*)',
-  '/sign-up(.*)',
-  '/auth(.*)',
-  '/api/auth(.*)',
-  '/robots.txt',
-  '/sitemap.xml',
-  '/manifest.json',
-  '/redirect.json'
-])
-
-// API 由各自的 handler 处理权限，避免拦截 Clerk/业务 API 请求
-const isApiRoute = createRouteMatcher(['/api(.*)', '/trpc(.*)'])
-
-// RSS 已关闭，相关旧入口统一返回 404
-const isDisabledRssRoute = createRouteMatcher([
-  '/feed(.*)',
-  '/rss(.*)',
-  '/rss.xml'
-])
-
-// 所有内容页（文章、首页、搜索、分类、RSS 等）都需要登录
-const isProtectedContentRoute = (req: NextRequest) =>
-  !isPublicRoute(req) && !isApiRoute(req)
-
-// 限制权限访问的路由
 const isTenantAdminRoute = createRouteMatcher([
   '/admin/(.*)/memberships',
   '/admin/(.*)/domain'
 ])
 
-/**
- * 没有配置权限相关功能的返回
- * @param req
- * @param ev
- * @returns
- */
-// eslint-disable-next-line @typescript-eslint/require-await, @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
-const noAuthMiddleware = async (req: NextRequest, ev: any) => {
-  // 如果没有配置 Clerk 相关环境变量，返回一个默认响应或者继续处理请求
-  if (BLOG['UUID_REDIRECT']) {
-    let redirectJson: Record<string, string> = {}
-    try {
-      const response = await fetch(`${req.nextUrl.origin}/redirect.json`)
-      if (response.ok) {
-        redirectJson = (await response.json()) as Record<string, string>
-      }
-    } catch (err) {
-      console.error('Error fetching static file:', err)
-    }
-    let lastPart = getLastPartOfUrl(req.nextUrl.pathname) as string
-    if (checkStrIsNotionId(lastPart)) {
-      lastPart = idToUuid(lastPart)
-    }
-    if (lastPart && redirectJson[lastPart]) {
-      const redirectToUrl = req.nextUrl.clone()
-      redirectToUrl.pathname = '/' + redirectJson[lastPart]
-      console.log(
-        `redirect from ${req.nextUrl.pathname} to ${redirectToUrl.pathname}`
-      )
-      return NextResponse.redirect(redirectToUrl, 308)
-    }
-  }
-  return NextResponse.next()
+function privateResponse(response: NextResponse) {
+  response.headers.set('Cache-Control', 'private, no-store, max-age=0')
+  response.headers.set('CDN-Cache-Control', 'no-store')
+  response.headers.set('Vercel-CDN-Cache-Control', 'no-store')
+  response.headers.set('Vary', 'Cookie, Authorization')
+  return response
 }
-/**
- * 鉴权中间件
- */
-const authMiddleware = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-  ? clerkMiddleware((auth, req) => {
-      if (isDisabledRssRoute(req)) {
-        return new NextResponse('Not Found', { status: 404 })
-      }
 
-      const { userId } = auth()
-      // 处理全站内容的登录保护
-      if (isProtectedContentRoute(req) && !userId) {
-        const url = new URL('/sign-in', req.url)
-        url.searchParams.set('redirectTo', req.url) // 保存重定向目标
-        return NextResponse.redirect(url)
-      }
+function unavailableResponse() {
+  return privateResponse(
+    NextResponse.json(
+      { error: 'ACCESS_UNAVAILABLE', message: '准入验证暂不可用，请稍后重试' },
+      { status: 503 }
+    )
+  )
+}
 
-      // 处理管理员相关权限保护
-      if (isTenantAdminRoute(req)) {
-        auth().protect(has => {
-          return (
-            has({ permission: 'org:sys_memberships:manage' }) ||
-            has({ permission: 'org:sys_domains_manage' })
-          )
-        })
-      }
+function redirectToGate(req: NextRequest, gate: '/sign-in' | '/sign-up') {
+  const destination = new URL(gate, req.url)
+  destination.searchParams.set(
+    'redirect_url',
+    safeRedirectPath(req.nextUrl.pathname + req.nextUrl.search)
+  )
+  return privateResponse(NextResponse.redirect(destination))
+}
 
-      // 默认继续处理请求
-      return NextResponse.next()
-    })
-  : noAuthMiddleware
+function routeFor(req: NextRequest) {
+  return classifyRoute(req.nextUrl.pathname, {
+    // NextURL already removed one base path, data prefix and locale. Remaining
+    // segments are the actual page path; stripping them again could expose a
+    // generic Notion content route under a repeated public-looking prefix.
+    normalizedByNext: true,
+    // NextURL retains buildId after normalizing /_next/data/... into its page
+    // path. A JSON page request must not acquire a static file exemption.
+    isDataRequest:
+      typeof req.nextUrl.buildId === 'string' ||
+      req.headers.get('x-nextjs-data') === '1'
+  })
+}
 
-export default authMiddleware
+const protectedMiddleware = clerkMiddleware(async (auth, req) => {
+  const route = routeFor(req)
+  if (route.kind === 'public' || route.kind === 'public-api')
+    return NextResponse.next()
+
+  const { userId } = auth()
+  if (!userId) {
+    if (route.kind === 'private-api') {
+      return privateResponse(
+        NextResponse.json(
+          { error: 'UNAUTHENTICATED', message: '请先登录' },
+          { status: 401 }
+        )
+      )
+    }
+    return redirectToGate(req, '/sign-in')
+  }
+
+  let access
+  try {
+    validateConfig()
+    access = await getUserAccess(userId)
+  } catch {
+    // Missing/unreachable durable storage must never grant access.
+    return unavailableResponse()
+  }
+
+  if (
+    !access ||
+    access.userId !== userId ||
+    typeof access.kind !== 'string' ||
+    !['invite', 'legacy', 'admin'].includes(access.kind)
+  ) {
+    if (route.kind === 'private-api') {
+      return privateResponse(
+        NextResponse.json(
+          { error: 'INVITATION_REQUIRED', message: '请先完成注册码绑定' },
+          { status: 403 }
+        )
+      )
+    }
+    return redirectToGate(req, '/sign-up')
+  }
+
+  if (route.pathname === '/api/cache' && !isAdminUser(userId)) {
+    return privateResponse(
+      NextResponse.json(
+        { error: 'FORBIDDEN', message: '无权执行此操作' },
+        { status: 403 }
+      )
+    )
+  }
+
+  if (isTenantAdminRoute(req)) {
+    auth().protect(
+      has =>
+        has({ permission: 'org:sys_memberships:manage' }) ||
+        has({ permission: 'org:sys_domains_manage' })
+    )
+  }
+  return privateResponse(NextResponse.next())
+})
+
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  const route = routeFor(req)
+  if (route.kind === 'invalid' || route.kind === 'disabled') {
+    return privateResponse(new NextResponse('Not Found', { status: 404 }))
+  }
+  if (route.kind === 'gone') {
+    return privateResponse(
+      new NextResponse('This authorization endpoint is no longer available', {
+        status: 410
+      })
+    )
+  }
+  if (route.kind === 'static') return NextResponse.next()
+
+  if (
+    !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ||
+    !process.env.CLERK_SECRET_KEY
+  ) {
+    return route.kind === 'public' || route.kind === 'public-api'
+      ? NextResponse.next()
+      : unavailableResponse()
+  }
+  return protectedMiddleware(req, event)
+}

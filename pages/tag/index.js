@@ -1,3 +1,4 @@
+import { sanitizePublicProps } from '@/lib/invitations/public-props'
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
@@ -22,7 +23,7 @@ export async function getStaticProps(req) {
   const props = await fetchGlobalAllData({ from, locale })
   delete props.allPages
   return {
-    props,
+    props: sanitizePublicProps(props),
     revalidate: process.env.EXPORT
       ? undefined
       : siteConfig(

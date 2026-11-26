@@ -1,3 +1,4 @@
+import { sanitizePublicProps } from '@/lib/invitations/public-props'
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
@@ -48,7 +49,7 @@ export async function getStaticProps({ locale }) {
     page => page.type === 'Post' && page.status === 'Published'
   )
   return {
-    props,
+    props: sanitizePublicProps(props),
     revalidate: process.env.EXPORT
       ? undefined
       : siteConfig(

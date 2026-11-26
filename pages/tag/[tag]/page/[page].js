@@ -1,3 +1,4 @@
+import { sanitizePublicProps } from '@/lib/invitations/public-props'
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
@@ -28,7 +29,7 @@ export async function getStaticProps({ params: { tag, page }, locale }) {
   props.page = page
   delete props.allPages
   return {
-    props,
+    props: sanitizePublicProps(props),
     revalidate: process.env.EXPORT
       ? undefined
       : siteConfig(
@@ -41,7 +42,9 @@ export async function getStaticProps({ params: { tag, page }, locale }) {
 
 export async function getStaticPaths() {
   const from = 'tag-page-static-path'
-  const { tagOptions, allPages, NOTION_CONFIG } = await fetchGlobalAllData({ from })
+  const { tagOptions, allPages, NOTION_CONFIG } = await fetchGlobalAllData({
+    from
+  })
   const paths = []
   tagOptions?.forEach(tag => {
     // 过滤状态类型

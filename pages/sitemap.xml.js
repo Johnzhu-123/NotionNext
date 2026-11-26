@@ -27,7 +27,7 @@ export const getServerSideProps = async ctx => {
     fields = fields.concat(localeFields)
   }
 
-  fields = getUniqueFields(fields);
+  fields = getUniqueFields(fields)
 
   // 缓存
   ctx.res.setHeader(
@@ -43,9 +43,7 @@ function generateLocalesSitemap(link, allPages, locale) {
     link = link.slice(0, -1)
   }
 
-  if (locale && locale.length > 0 && locale.indexOf('/') !== 0) {
-    locale = '/' + locale
-  }
+  locale = locale ? '/' + locale.replace(/^\//, '') : ''
   const dateNow = new Date().toISOString().split('T')[0]
   const defaultFields = [
     {
@@ -81,14 +79,20 @@ function generateLocalesSitemap(link, allPages, locale) {
   ]
   const postFields =
     allPages
-      ?.filter(p => p.status === BLOG.NOTION_PROPERTY_NAME.status_publish)
+      ?.filter(
+        p =>
+          ['Post', 'Page'].includes(p?.type) &&
+          p.status === 'Published' &&
+          typeof p.slug === 'string' &&
+          p.slug
+      )
       ?.map(post => {
         const slugWithoutLeadingSlash = post?.slug.startsWith('/')
           ? post?.slug?.slice(1)
           : post.slug
         return {
           loc: `${link}${locale}/${slugWithoutLeadingSlash}`,
-          lastmod: new Date(post?.publishDay).toISOString().split('T')[0],
+          lastmod: formatSitemapDate(post.publishDay),
           changefreq: 'daily',
           priority: '0.7'
         }
@@ -97,18 +101,28 @@ function generateLocalesSitemap(link, allPages, locale) {
   return defaultFields.concat(postFields)
 }
 
+function formatSitemapDate(value) {
+  const date = new Date(value)
+  return (Number.isFinite(date.getTime()) ? date : new Date())
+    .toISOString()
+    .split('T')[0]
+}
+
 function getUniqueFields(fields) {
-  const uniqueFieldsMap = new Map();
+  const uniqueFieldsMap = new Map()
 
   fields.forEach(field => {
-    const existingField = uniqueFieldsMap.get(field.loc);
+    const existingField = uniqueFieldsMap.get(field.loc)
 
-    if (!existingField || new Date(field.lastmod) > new Date(existingField.lastmod)) {
-      uniqueFieldsMap.set(field.loc, field);
+    if (
+      !existingField ||
+      new Date(field.lastmod) > new Date(existingField.lastmod)
+    ) {
+      uniqueFieldsMap.set(field.loc, field)
     }
-  });
+  })
 
-  return Array.from(uniqueFieldsMap.values());
+  return Array.from(uniqueFieldsMap.values())
 }
 
 export default () => {}

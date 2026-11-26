@@ -81,7 +81,9 @@ function scanSubdirectories(directory) {
  */
 
 function getOutput() {
-  if (isExport()) return 'export'
+  if (isExport()) {
+    throw new Error('Static export is disabled: invitation access requires middleware and server APIs')
+  }
   if (process.env.NEXT_BUILD_STANDALONE === 'true') return 'standalone'
   return undefined
 }
@@ -89,6 +91,9 @@ function getOutput() {
 const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true
+  },
+  typescript: {
+    ignoreBuildErrors: process.env.NOTIONNEXT_SKIP_TYPECHECK === 'true'
   },
   output: getOutput(),
   staticPageGenerationTimeout: 300,
