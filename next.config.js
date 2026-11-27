@@ -104,7 +104,6 @@ const nextConfig = {
   generateEtags: true,
 
   // 构建优化
-  swcMinify: true,
   modularizeImports: {
     '@heroicons/react/24/outline': {
       transform: '@heroicons/react/24/outline/{{member}}'
@@ -143,7 +142,7 @@ const nextConfig = {
     // 图片缓存优化
     minimumCacheTTL: 60 * 60 * 24 * 7, // 7天
     // 危险的允许SVG
-    dangerouslyAllowSVG: true,
+    dangerouslyAllowSVG: false,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;"
   },
 

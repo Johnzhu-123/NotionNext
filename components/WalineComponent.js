@@ -1,7 +1,6 @@
 import  { createRef, useEffect } from 'react'
-import { init } from '@waline/client'
+import { init } from '@/lib/waline-disabled'
 import { useRouter } from 'next/router'
-import '@waline/client/style'
 import { siteConfig } from '@/lib/config'
 
 const path = ''

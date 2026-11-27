@@ -3,7 +3,7 @@ import { siteConfig } from '@/lib/config'
 import Card from '@/themes/hexo/components/Card'
 import { useGlobal } from '@/lib/global'
 import SmartLink from '@/components/SmartLink'
-import { RecentComments } from '@waline/client'
+import { RecentComments } from '@/lib/waline-disabled'
 
 /**
  * @see https://waline.js.org/guide/get-started.html

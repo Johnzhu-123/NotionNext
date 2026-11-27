@@ -1,5 +1,5 @@
 import SmartLink from '@/components/SmartLink'
-import { RecentComments } from '@waline/client'
+import { RecentComments } from '@/lib/waline-disabled'
 import { useEffect, useState } from 'react'
 import { siteConfig } from '@/lib/config'
 

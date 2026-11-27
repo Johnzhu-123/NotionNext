@@ -55,10 +55,10 @@
   },
   "dependencies": {
     "@clerk/localizations": "^3.17.1",
-    "@clerk/nextjs": "^5.7.5",
+    "@clerk/nextjs": "^5.7.6",
     "@fisch0920/medium-zoom": "^1.0.7",
     "@headlessui/react": "^1.7.19",
-    "@next/bundle-analyzer": "^12.3.7",
+    "@next/bundle-analyzer": "15.5.29",
     "@notionhq/client": "2.3.0",
     "@vercel/analytics": "^1.5.0",
     "@vercel/functions": "^3.4.3",
@@ -70,7 +70,7 @@
     "js-md5": "^0.8.3",
     "lodash.throttle": "^4.1.1",
     "memory-cache": "^0.2.0",
-    "next": "14.2.35",
+    "next": "15.5.29",
     "notion-client": "7.10.0",
     "notion-compat": "7.10.0",
     "notion-utils": "7.10.0",
@@ -91,11 +91,10 @@
     "@types/react": "18.3.10",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
-    "@waline/client": "^3.6.0",
     "autoprefixer": "^10.4.21",
     "cross-env": "^7.0.3",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^13.5.11",
+    "eslint-config-next": "15.5.29",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-node": "^11.1.0",
@@ -114,7 +113,8 @@
     "webpack-bundle-analyzer": "^4.5.0"
   },
   "resolutions": {
-    "axios": ">=0.21.1"
+    "axios": ">=0.21.1",
+    "form-data": ">=4.0.4"
   },
   "bugs": {
     "url": "https://github.com/tangly/NotionNext/issues",
