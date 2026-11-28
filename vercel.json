@@ -1,5 +1,13 @@
 {
-  "regions": ["sin1"],
+  "regions": ["iad1"],
+  "functions": {
+    "pages/**/*.js": {
+      "maxDuration": 60
+    },
+    "pages/**/*.ts": {
+      "maxDuration": 60
+    }
+  },
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": []

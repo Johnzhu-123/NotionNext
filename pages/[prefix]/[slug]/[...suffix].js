@@ -38,21 +38,19 @@ export async function getStaticPaths() {
     }
   }
 
-  // ISR 模式：预生成最新10篇（仅三段以上路径格式）
-  const tops = getPriorityPages(allPages)
+  // ISR 模式：预生成优先页面（仅三段以上路径格式）
+  const tops = getPriorityPages(allPages).filter(p => checkSlugHasMorThanTwoSlash(p))
 
   await prefetchAllBlockMaps(tops)
 
   return {
-    paths: tops
-      .filter(p => checkSlugHasMorThanTwoSlash(p))
-      .map(row => ({
-        params: {
-          prefix: row.slug.split('/')[0],
-          slug: row.slug.split('/')[1],
-          suffix: row.slug.split('/').slice(2)
-        }
-      })),
+    paths: tops.map(row => ({
+      params: {
+        prefix: row.slug.split('/')[0],
+        slug: row.slug.split('/')[1],
+        suffix: row.slug.split('/').slice(2)
+      }
+    })),
     fallback: 'blocking'
   }
 }

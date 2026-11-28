@@ -36,20 +36,18 @@ export async function getStaticPaths() {
     }
   }
 
-  // ISR 模式：预生成最新10篇（仅两段路径格式）
-  const tops = getPriorityPages(allPages)
+  // ISR 模式：预生成优先页面（仅两段路径格式）
+  const tops = getPriorityPages(allPages).filter(p => checkSlugHasOneSlash(p))
 
   await prefetchAllBlockMaps(tops)
 
   return {
-    paths: tops
-      .filter(p => checkSlugHasOneSlash(p))
-      .map(row => ({
-        params: {
-          prefix: row.slug.split('/')[0],
-          slug: row.slug.split('/')[1]
-        }
-      })),
+    paths: tops.map(row => ({
+      params: {
+        prefix: row.slug.split('/')[0],
+        slug: row.slug.split('/')[1]
+      }
+    })),
     fallback: 'blocking'
   }
 }

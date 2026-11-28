@@ -126,14 +126,12 @@ export async function getStaticPaths() {
     }
   }
 
-  // ISR 模式：预生成最新10篇，其余按需渲染
-  const tops = getPriorityPages(allPages)
+  // ISR 模式：预生成优先单页与首页首屏文章，其余按需渲染
+  const tops = getPriorityPages(allPages).filter(row => checkSlugHasNoSlash(row))
   await prefetchAllBlockMaps(tops)
 
   return {
-    paths: tops
-      .filter(row => checkSlugHasNoSlash(row))
-      .map(row => ({ params: { prefix: row.slug } })),
+    paths: tops.map(row => ({ params: { prefix: row.slug } })),
     fallback: 'blocking'
   }
 }
