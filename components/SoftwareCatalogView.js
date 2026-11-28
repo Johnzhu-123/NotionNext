@@ -111,7 +111,7 @@ export default function SoftwareCatalogView({ items = [] }) {
                 type='search'
                 value={keyword}
                 onChange={e => setKeyword(e.target.value)}
-                placeholder='搜索软件名、分类、家族（如 Photoshop / Stata / EndNote）...'
+                placeholder='搜索软件名、分类（如 Photoshop / Stata / EndNote）'
                 className='w-full px-3.5 py-2 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-[#16171d] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500'
               />
             </div>
@@ -176,141 +176,157 @@ export default function SoftwareCatalogView({ items = [] }) {
               key={group.key}
               className='rounded-2xl border border-gray-200 dark:border-gray-700/80 bg-white dark:bg-[#1e1f26] overflow-hidden shadow-sm'>
               {groupByFamily && (
-                <div className='px-4 py-2.5 bg-gray-50 dark:bg-[#252730] border-b border-gray-200 dark:border-gray-700/80 flex items-center justify-between gap-2'>
+                <div className='px-4 py-2.5 bg-gray-50/90 dark:bg-[#252730] border-b border-gray-200 dark:border-gray-700/80 flex items-center justify-between gap-2'>
                   <div className='flex items-center gap-2 min-w-0'>
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 ${
                         group.os === 'Windows'
                           ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-200'
                           : 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-200'
                       }`}>
                       {group.os}
                     </span>
-                    <span className='text-xs text-gray-500 dark:text-gray-400'>
+                    <span className='text-xs text-gray-500 dark:text-gray-400 shrink-0'>
                       {group.category}
                     </span>
-                    <span className='text-gray-300 dark:text-gray-600'>/</span>
+                    <span className='text-gray-300 dark:text-gray-600 shrink-0'>/</span>
                     <h3 className='text-sm font-bold text-gray-800 dark:text-gray-100 truncate'>
                       {group.family}
                     </h3>
                   </div>
-                  <span className='text-xs text-gray-400 shrink-0'>
+                  <span className='text-xs text-gray-400 shrink-0 tabular-nums'>
                     {group.items.length} 项
                   </span>
                 </div>
               )}
 
-              <div className='overflow-x-auto'>
-                <table className='w-full text-sm border-collapse'>
-                  <thead>
-                    <tr className='border-b border-gray-100 dark:border-gray-800 text-left text-xs text-gray-500 dark:text-gray-400 bg-gray-50/40 dark:bg-[#1b1c22]'>
-                      <th className='py-2.5 px-4 font-medium w-[34%]'>软件名称</th>
-                      <th className='py-2.5 px-3 font-medium w-[34%]'>下载通道</th>
-                      <th className='py-2.5 px-3 font-medium w-[20%]'>配套安装教程</th>
-                      <th className='py-2.5 px-3 font-medium w-[12%]'>学习课程</th>
-                    </tr>
-                  </thead>
-                  <tbody className='divide-y divide-gray-100 dark:divide-gray-800/80'>
-                    {group.items.map(it => {
-                      const baiduPwd = extractPwd(it.baiduUrl)
-                      const quarkPwd = extractPwd(it.quarkUrl)
-                      const isExternalTut =
-                        it.tutorialHref && /^https?:\/\//i.test(it.tutorialHref)
-                      return (
-                        <tr
-                          key={it.id}
-                          className='hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-colors'>
-                          <td className='py-2.5 px-4'>
-                            <div className='flex items-center gap-2 flex-wrap'>
-                              <span className='font-medium text-gray-900 dark:text-gray-100'>
-                                {it.name}
-                              </span>
-                              {!groupByFamily && (
-                                <span className='px-1.5 py-0.5 rounded text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'>
-                                  {it.os} · {it.category}
+              {/* 使用 CSS Grid 代替 <table>，彻底规避 styles/notion.css 全局 table/thead/tbody display 覆盖导致的错位 */}
+              <div>
+                {/* 桌面端列头（使用 fr 轨道自动扣除 gap，避免 100% + gap 溢出） */}
+                <div className='hidden md:grid md:grid-cols-[minmax(0,30fr)_minmax(0,38fr)_minmax(0,18fr)_minmax(0,14fr)] items-center gap-x-3 px-4 py-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-[#1b1c22] text-xs font-medium text-gray-500 dark:text-gray-400'>
+                  <div className='text-left'>软件名称</div>
+                  <div className='text-left'>下载通道</div>
+                  <div className='text-left'>配套安装教程</div>
+                  <div className='text-left'>学习课程</div>
+                </div>
+
+                {/* 列表行 */}
+                <div className='divide-y divide-gray-100 dark:divide-gray-800/80'>
+                  {group.items.map(it => {
+                    const baiduPwd = extractPwd(it.baiduUrl)
+                    const quarkPwd = extractPwd(it.quarkUrl)
+                    return (
+                      <div
+                        key={it.id}
+                        className='grid grid-cols-1 md:grid-cols-[minmax(0,30fr)_minmax(0,38fr)_minmax(0,18fr)_minmax(0,14fr)] items-start md:items-center gap-y-2 md:gap-x-3 px-4 py-3 text-sm hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 transition-colors'>
+                        {/* 列 1：软件名称 */}
+                        <div className='min-w-0 flex items-center gap-1.5 flex-wrap'>
+                          <span className='font-medium text-gray-900 dark:text-gray-100 break-words leading-snug'>
+                            {it.name}
+                          </span>
+                          {!groupByFamily && (
+                            <span className='px-1.5 py-0.5 rounded text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 shrink-0'>
+                              {it.os} · {it.category}
+                            </span>
+                          )}
+                          {it.verifyStatus === '缺夸克镜像' && (
+                            <span className='px-1.5 py-0.5 rounded text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 shrink-0'>
+                              仅百度盘
+                            </span>
+                          )}
+                        </div>
+
+                        {/* 列 2：下载通道 */}
+                        <div className='min-w-0 flex flex-wrap items-center gap-1.5'>
+                          {it.baiduUrl && (
+                            <a
+                              href={it.baiduUrl}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              title={baiduPwd ? `提取码: ${baiduPwd}` : '打开百度网盘'}
+                              className='inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors'>
+                              百度盘
+                              {baiduPwd && (
+                                <span className='text-[10px] opacity-75 font-mono'>
+                                  ({baiduPwd})
                                 </span>
                               )}
-                              {it.verifyStatus === '缺夸克镜像' && (
-                                <span className='px-1.5 py-0.5 rounded text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'>
-                                  仅百度盘
+                            </a>
+                          )}
+                          {it.quarkUrl && (
+                            <a
+                              href={it.quarkUrl}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              title={quarkPwd ? `提取码: ${quarkPwd}` : '打开夸克网盘'}
+                              className='inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors'>
+                              夸克盘
+                              {quarkPwd && (
+                                <span className='text-[10px] opacity-75 font-mono'>
+                                  ({quarkPwd})
                                 </span>
                               )}
-                            </div>
-                          </td>
-                          <td className='py-2.5 px-3'>
-                            <div className='flex flex-wrap items-center gap-1.5'>
-                              {it.baiduUrl && (
-                                <a
-                                  href={it.baiduUrl}
-                                  target='_blank'
-                                  rel='noopener noreferrer'
-                                  title={baiduPwd ? `提取码: ${baiduPwd}` : '打开百度网盘'}
-                                  className='inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/80 hover:bg-sky-100 dark:hover:bg-sky-900/60'>
-                                  百度盘
-                                  {baiduPwd && (
-                                    <span className='text-[10px] opacity-75'>
-                                      ({baiduPwd})
-                                    </span>
-                                  )}
-                                </a>
-                              )}
-                              {it.quarkUrl && (
-                                <a
-                                  href={it.quarkUrl}
-                                  target='_blank'
-                                  rel='noopener noreferrer'
-                                  title={quarkPwd ? `提取码: ${quarkPwd}` : '打开夸克网盘'}
-                                  className='inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'>
-                                  夸克盘
-                                  {quarkPwd && (
-                                    <span className='text-[10px] opacity-75'>
-                                      ({quarkPwd})
-                                    </span>
-                                  )}
-                                </a>
-                              )}
-                              {it.officialUrl && (
-                                <a
-                                  href={it.officialUrl}
-                                  target='_blank'
-                                  rel='noopener noreferrer'
-                                  className='inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80 hover:bg-indigo-100 dark:hover:bg-indigo-900/60'>
-                                  官网下载
-                                </a>
-                              )}
-                            </div>
-                          </td>
-                          <td className='py-2.5 px-3'>
-                            {it.tutorialHref ? (
-                              <a
-                                href={it.tutorialHref}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                                className='inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline'>
-                                查看安装教程 ↗
-                              </a>
-                            ) : (
-                              <span className='text-xs text-gray-400'>—</span>
-                            )}
-                          </td>
-                          <td className='py-2.5 px-3'>
-                            {it.courseUrl ? (
-                              <a
-                                href={it.courseUrl}
-                                target='_blank'
-                                rel='noopener noreferrer'
-                                className='inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400 hover:underline'>
-                                {it.courseLabel || '配套课程'} ↗
-                              </a>
-                            ) : (
-                              <span className='text-xs text-gray-400'>—</span>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                            </a>
+                          )}
+                          {it.officialUrl && (
+                            <a
+                              href={it.officialUrl}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              className='inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/80 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors'>
+                              官网下载
+                            </a>
+                          )}
+                          {!it.baiduUrl && !it.quarkUrl && !it.officialUrl && (
+                            <span className='text-xs text-gray-400'>—</span>
+                          )}
+                        </div>
+
+                        {/* 列 3：配套安装教程 */}
+                        <div
+                          className={
+                            it.tutorialHref
+                              ? 'min-w-0 flex items-center gap-2 md:block'
+                              : 'hidden md:block min-w-0'
+                          }>
+                          <span className='md:hidden text-xs text-gray-400 shrink-0'>教程：</span>
+                          {it.tutorialHref ? (
+                            <a
+                              href={it.tutorialHref}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              className='inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap'>
+                              查看安装教程 ↗
+                            </a>
+                          ) : (
+                            <span className='text-xs text-gray-400'>—</span>
+                          )}
+                        </div>
+
+                        {/* 列 4：学习课程 */}
+                        <div
+                          className={
+                            it.courseUrl
+                              ? 'min-w-0 flex items-center gap-2 md:block'
+                              : 'hidden md:block min-w-0'
+                          }>
+                          <span className='md:hidden text-xs text-gray-400 shrink-0'>课程：</span>
+                          {it.courseUrl ? (
+                            <a
+                              href={it.courseUrl}
+                              target='_blank'
+                              rel='noopener noreferrer'
+                              className='inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400 hover:underline break-words'>
+                              {it.courseLabel || '配套课程'} ↗
+                            </a>
+                          ) : (
+                            <span className='text-xs text-gray-400'>—</span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
             </div>
           ))}
